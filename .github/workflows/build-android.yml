@@ -61,5 +61,4 @@ jobs:
             rokid-media-prototype-debug.apk.sha256
             glasses-app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
-          if-no-files-found: error
           retention-days: 30
