@@ -29,32 +29,37 @@ jobs:
           cache: gradle
       - name: Accept Android SDK licenses and install platform
         run: |
-          SDKMANAGER="$(find /usr/local/lib/android/sdk /opt/android-sdk -path "*/cmdline-tools/*/bin/sdkmanager" -type f 2>/dev/null | head -n 1)"
+          SDKMANAGER="$(command -v sdkmanager || find "$ANDROID_HOME/cmdline-tools" -type f -name sdkmanager -print -quit)"
           if [ -z "$SDKMANAGER" ]; then echo "::error::Android sdkmanager not found on runner"; exit 1; fi
           echo "Using $SDKMANAGER"
           yes | "$SDKMANAGER" --licenses >/dev/null || true
-          "$SDKMANAGER" "platforms;android-34" "build-tools;34.0.0"
-      - name: Set up Rokid credentials
-        env:
-          ROKID_CLIENT_SECRET: ${{ secrets.ROKID_CLIENT_SECRET }}
-          ROKID_ACCESS_KEY: ${{ secrets.ROKID_ACCESS_KEY }}
-        run: |
-          printf 'sdk.dir=%s\n' "$ANDROID_HOME" > local.properties
-          if [ -n "$ROKID_CLIENT_SECRET" ] && [ -n "$ROKID_ACCESS_KEY" ]; then
-            printf 'rokid.clientSecret=%s\nrokid.accessKey=%s\n' "$ROKID_CLIENT_SECRET" "$ROKID_ACCESS_KEY" >> local.properties
-          else
-            echo "::warning::Rokid credentials not configured. APK can be built but glasses authentication may not work."
-          fi
+          "$SDKMANAGER" "platforms;android-34" "build-tools;35.0.0"
+      - name: Configure a credential-free build
+        run: printf 'sdk.dir=%s\n' "$ANDROID_HOME" > local.properties
       - name: Build phone and glasses debug APKs
         run: |
           chmod +x gradlew
-          ./gradlew :phone-app:assembleDebug :glasses-app:assembleDebug --stacktrace
+          ./gradlew :phone-app:assembleDebug :glasses-app:assembleDebug -ProkidPrototype=true --stacktrace
+      - name: Verify and name the phone APK
+        run: |
+          APK="phone-app/build/outputs/apk/debug/phone-app-debug.apk"
+          TOOLS="$ANDROID_HOME/build-tools/35.0.0"
+          "$TOOLS/apksigner" verify "$APK"
+          CONFIG="phone-app/build/generated/source/buildConfig/debug/com/clawsses/phone/BuildConfig.java"
+          grep -Eq 'ROKID_CLIENT_SECRET = "";' "$CONFIG"
+          grep -Eq 'ROKID_ACCESS_KEY = "";' "$CONFIG"
+          BADGING="$("$TOOLS/aapt" dump badging "$APK")"
+          grep -q "^package: name='com.clawsses.phone.rokidprototype'" <<< "$BADGING"
+          cp "$APK" rokid-media-prototype-debug.apk
+          sha256sum rokid-media-prototype-debug.apk > rokid-media-prototype-debug.apk.sha256
       - name: Upload APKs
         uses: actions/upload-artifact@v4
         with:
-          name: clawsses-debug-apks
+          name: rokid-media-prototype-apks
           path: |
-            phone-app/build/outputs/apk/debug/*.apk
+            rokid-media-prototype-debug.apk
+            rokid-media-prototype-debug.apk.sha256
             glasses-app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
-          retention-days: 7
+          if-no-files-found: error
+          retention-days: 30
