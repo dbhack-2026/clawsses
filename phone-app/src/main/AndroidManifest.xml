@@ -33,6 +33,10 @@
 
     <uses-feature android:name="android.hardware.bluetooth_le" android:required="true" />
 
+    <queries>
+        <package android:name="com.openai.chatgpt" />
+    </queries>
+
     <application
         android:name=".ClawssesApp"
         android:allowBackup="true"
@@ -48,6 +52,15 @@
             android:exported="true"
             android:configChanges="screenSize|smallestScreenSize|screenLayout|orientation|density"
             android:theme="@style/Theme.Clawsses">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+
+        <activity android:name=".ChatGptBridgeActivity"
+            android:exported="true"
+            android:label="ChatGPT Bridge">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
